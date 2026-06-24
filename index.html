@@ -1,0 +1,1630 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1.0" />
+<title>FlashDrop — Send anywhere. Fast. Private.</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet" />
+<style>
+/* ────────────────────────────────────────────
+   Design Tokens
+   ──────────────────────────────────────────── */
+:root {
+  /* Color */
+  --void: #06070B;
+  --bg: #0A0B11;
+  --surface: #11131C;
+  --surface-2: #181B27;
+  --line: rgba(255, 255, 255, 0.06);
+  --line-strong: rgba(255, 255, 255, 0.12);
+
+  --ink: #F2F4FA;
+  --ink-mute: #9098AE;
+  --ink-faint: #4B5169;
+
+  --brand: #4F7CFF;
+  --brand-soft: rgba(79, 124, 255, 0.14);
+  --signal: #00F5A0;
+  --signal-soft: rgba(0, 245, 160, 0.14);
+  --warn: #FFB547;
+  --danger: #FF5C7C;
+
+  /* Type */
+  --display: 'Instrument Serif', 'Songti SC', serif;
+  --sans: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  /* Spacing */
+  --gutter: clamp(20px, 4vw, 64px);
+  --bar: 72px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: var(--bg); color: var(--ink); }
+body {
+  font-family: var(--sans);
+  font-size: 15px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overflow-x: hidden;
+}
+
+/* Page atmosphere: noise + mesh */
+body::before {
+  content: '';
+  position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  background:
+    radial-gradient(60% 50% at 80% 10%, rgba(79, 124, 255, 0.18), transparent 70%),
+    radial-gradient(50% 40% at 10% 90%, rgba(0, 245, 160, 0.10), transparent 70%),
+    radial-gradient(40% 30% at 50% 50%, rgba(140, 100, 255, 0.06), transparent 70%);
+}
+body::after {
+  content: '';
+  position: fixed; inset: 0; pointer-events: none; z-index: 1;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.05 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+  opacity: 0.5;
+  mix-blend-mode: overlay;
+}
+
+main { position: relative; z-index: 2; }
+
+/* ────────────────────────────────────────────
+   Nav
+   ──────────────────────────────────────────── */
+nav {
+  position: fixed; top: 0; left: 0; right: 0; height: var(--bar);
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 var(--gutter);
+  z-index: 50;
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  background: rgba(10, 11, 17, 0.65);
+  border-bottom: 1px solid var(--line);
+}
+.logo {
+  display: flex; align-items: center; gap: 10px;
+  font-family: var(--mono); font-size: 13px; letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+.logo-mark {
+  width: 22px; height: 22px; border-radius: 6px;
+  background: conic-gradient(from 220deg, var(--brand), var(--signal), var(--brand));
+  position: relative;
+}
+.logo-mark::before {
+  content: ''; position: absolute; inset: 4px; border-radius: 3px; background: var(--bg);
+}
+.logo-mark::after {
+  content: ''; position: absolute; inset: 8px; border-radius: 2px;
+  background: linear-gradient(135deg, var(--brand), var(--signal));
+}
+nav ul { display: flex; gap: 32px; list-style: none; }
+nav ul a {
+  font-size: 13px; color: var(--ink-mute); text-decoration: none;
+  letter-spacing: 0.02em; transition: color .2s;
+}
+nav ul a:hover { color: var(--ink); }
+.nav-cta {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 9px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  font-family: var(--mono); font-size: 12px;
+  background: rgba(255, 255, 255, 0.02);
+  color: var(--ink); text-decoration: none;
+  transition: all .2s;
+}
+.nav-cta:hover { background: rgba(255, 255, 255, 0.06); border-color: var(--brand); }
+.nav-cta .dot {
+  width: 6px; height: 6px; border-radius: 50%; background: var(--signal);
+  box-shadow: 0 0 8px var(--signal);
+  animation: pulse 1.6s ease-in-out infinite;
+}
+@keyframes pulse {
+  50% { opacity: 0.4; transform: scale(0.85); }
+}
+@media (max-width: 768px) {
+  nav ul { display: none; }
+}
+
+/* ────────────────────────────────────────────
+   Section base
+   ──────────────────────────────────────────── */
+section { padding: 0 var(--gutter); position: relative; }
+.eyebrow {
+  font-family: var(--mono); font-size: 11px;
+  letter-spacing: 0.24em; text-transform: uppercase;
+  color: var(--ink-mute);
+  display: inline-flex; align-items: center; gap: 10px;
+}
+.eyebrow::before {
+  content: ''; width: 24px; height: 1px; background: var(--ink-mute);
+}
+
+/* ────────────────────────────────────────────
+   HERO
+   ──────────────────────────────────────────── */
+.hero {
+  min-height: 100vh; padding-top: calc(var(--bar) + 60px); padding-bottom: 80px;
+  display: grid; grid-template-columns: 1.05fr 1fr; gap: 40px;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+}
+@media (max-width: 1024px) { .hero { grid-template-columns: 1fr; } }
+
+.hero-left { max-width: 640px; }
+.hero h1 {
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: clamp(56px, 9vw, 132px);
+  line-height: 0.92;
+  letter-spacing: -0.03em;
+  margin-top: 28px;
+}
+.hero h1 .ital {
+  font-style: italic;
+  color: var(--ink);
+  background: linear-gradient(135deg, #C8D3FF 0%, #00F5A0 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.hero h1 .dot-end {
+  display: inline-block; width: 14px; height: 14px; margin-left: 4px;
+  border-radius: 50%; background: var(--signal);
+  box-shadow: 0 0 24px var(--signal);
+  transform: translateY(-12px);
+}
+.hero p.lead {
+  margin-top: 32px;
+  font-size: 17px; line-height: 1.6; max-width: 480px;
+  color: var(--ink-mute);
+}
+.hero p.lead em {
+  font-style: normal; color: var(--ink); border-bottom: 1px dashed var(--line-strong);
+}
+
+.hero-meta {
+  display: flex; gap: 28px; margin-top: 36px;
+  font-family: var(--mono); font-size: 12px;
+  color: var(--ink-mute);
+}
+.hero-meta strong { color: var(--ink); font-weight: 500; }
+
+.hero-cta {
+  display: flex; gap: 12px; margin-top: 40px; flex-wrap: wrap;
+}
+.btn {
+  display: inline-flex; align-items: center; gap: 10px;
+  padding: 14px 22px; border-radius: 999px;
+  font-size: 14px; font-weight: 500;
+  text-decoration: none; cursor: pointer; border: 1px solid transparent;
+  transition: transform .2s, box-shadow .2s;
+}
+.btn-primary {
+  background: var(--ink); color: var(--bg);
+  box-shadow: 0 8px 30px rgba(79, 124, 255, 0.25);
+}
+.btn-primary:hover { transform: translateY(-2px); box-shadow: 0 14px 40px rgba(79, 124, 255, 0.4); }
+.btn-ghost {
+  background: transparent; color: var(--ink); border-color: var(--line-strong);
+}
+.btn-ghost:hover { border-color: var(--brand); }
+.btn .arrow { font-family: var(--mono); }
+
+/* Radar visualization */
+.hero-right {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  max-width: 600px;
+  width: 100%;
+  margin-left: auto;
+}
+.radar {
+  position: absolute; inset: 0;
+  display: grid; place-items: center;
+}
+.radar svg { width: 100%; height: 100%; overflow: visible; }
+.radar-ring {
+  fill: none; stroke: rgba(79, 124, 255, 0.2); stroke-width: 1;
+}
+.radar-ring.active {
+  stroke: var(--brand);
+  transform-origin: center;
+  animation: ringPulse 3s ease-out infinite;
+}
+.radar-ring.active.delay-1 { animation-delay: 1s; }
+.radar-ring.active.delay-2 { animation-delay: 2s; }
+@keyframes ringPulse {
+  0% { r: 60; opacity: 0.8; stroke-width: 1.5; }
+  100% { r: 280; opacity: 0; stroke-width: 0.3; }
+}
+.radar-grid {
+  stroke: rgba(255, 255, 255, 0.04); stroke-width: 1;
+}
+.radar-sweep {
+  fill: url(#sweepGrad);
+  transform-origin: center;
+  animation: sweep 4s linear infinite;
+}
+@keyframes sweep {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.center-node {
+  position: absolute; left: 50%; top: 50%;
+  transform: translate(-50%, -50%);
+  width: 84px; height: 84px; border-radius: 24px;
+  background: linear-gradient(135deg, var(--brand), var(--signal));
+  display: grid; place-items: center;
+  box-shadow: 0 0 60px rgba(79, 124, 255, 0.5), 0 0 120px rgba(0, 245, 160, 0.25);
+  z-index: 3;
+}
+.center-node::before {
+  content: ''; position: absolute; inset: 4px; border-radius: 20px;
+  background: var(--bg);
+}
+.center-node::after {
+  content: 'FD'; position: relative;
+  font-family: var(--display); font-style: italic; font-size: 28px;
+  background: linear-gradient(135deg, var(--brand), var(--signal));
+  -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.device-pin {
+  position: absolute; transform: translate(-50%, -50%);
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  z-index: 2;
+  animation: float 5s ease-in-out infinite;
+}
+.device-pin .pin-dot {
+  width: 12px; height: 12px; border-radius: 50%;
+  background: var(--ink); border: 2px solid var(--bg);
+  box-shadow: 0 0 0 1px var(--brand), 0 0 12px rgba(79, 124, 255, 0.6);
+}
+.device-pin.active .pin-dot {
+  background: var(--signal);
+  box-shadow: 0 0 0 1px var(--signal), 0 0 16px var(--signal);
+}
+.device-pin .pin-label {
+  font-family: var(--mono); font-size: 10px;
+  letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--ink-mute);
+  padding: 4px 8px; border: 1px solid var(--line);
+  background: rgba(10, 11, 17, 0.8);
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.device-pin.active .pin-label {
+  color: var(--signal); border-color: var(--signal-soft);
+}
+.device-pin.p1 { left: 22%; top: 28%; animation-delay: 0s; }
+.device-pin.p2 { left: 78%; top: 22%; animation-delay: 0.8s; }
+.device-pin.p3 { left: 86%; top: 64%; animation-delay: 1.6s; }
+.device-pin.p4 { left: 30%; top: 76%; animation-delay: 2.4s; }
+.device-pin.p5 { left: 64%; top: 86%; animation-delay: 3.2s; }
+@keyframes float {
+  50% { transform: translate(-50%, -56%); }
+}
+
+/* Connection lines */
+.radar-line {
+  stroke: var(--signal); stroke-width: 1; fill: none;
+  stroke-dasharray: 3 4;
+  animation: dash 1.4s linear infinite;
+  opacity: 0.7;
+}
+@keyframes dash {
+  to { stroke-dashoffset: -28; }
+}
+
+/* ────────────────────────────────────────────
+   Manifesto strip
+   ──────────────────────────────────────────── */
+.manifesto {
+  padding-top: 80px; padding-bottom: 80px;
+  border-bottom: 1px solid var(--line);
+}
+.manifesto-grid {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 32px;
+}
+@media (max-width: 900px) { .manifesto-grid { grid-template-columns: repeat(2, 1fr); } }
+.manifesto-item .num {
+  font-family: var(--mono); font-size: 11px;
+  color: var(--ink-faint); letter-spacing: 0.2em;
+}
+.manifesto-item h3 {
+  font-family: var(--display); font-weight: 400;
+  font-size: 28px; line-height: 1.15; margin-top: 12px;
+  letter-spacing: -0.01em;
+}
+.manifesto-item h3 em { color: var(--signal); font-style: italic; }
+.manifesto-item p {
+  margin-top: 10px; color: var(--ink-mute); font-size: 14px;
+}
+
+/* ────────────────────────────────────────────
+   App Showcase — phone mockups
+   ──────────────────────────────────────────── */
+.showcase {
+  padding-top: 120px; padding-bottom: 120px;
+  border-bottom: 1px solid var(--line);
+  text-align: center;
+  position: relative; overflow: hidden;
+}
+.showcase h2 {
+  font-family: var(--display); font-weight: 400;
+  font-size: clamp(40px, 6vw, 84px);
+  line-height: 1; letter-spacing: -0.025em;
+  margin-top: 24px;
+}
+.showcase h2 em {
+  font-style: italic;
+  background: linear-gradient(135deg, #4F7CFF, #00F5A0);
+  -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.showcase-lead {
+  max-width: 580px; margin: 28px auto 0;
+  color: var(--ink-mute); font-size: 16px;
+}
+
+.phones {
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  gap: 48px; margin-top: 80px;
+  position: relative;
+}
+@media (max-width: 1024px) { .phones { grid-template-columns: 1fr; max-width: 380px; margin-left: auto; margin-right: auto; } }
+
+.phone {
+  position: relative;
+  aspect-ratio: 9 / 19.5;
+  background: linear-gradient(180deg, #1c1f2c 0%, #0f1117 100%);
+  border-radius: 44px;
+  padding: 11px;
+  border: 1px solid var(--line-strong);
+  box-shadow:
+    0 1px 0 rgba(255,255,255,0.06) inset,
+    0 0 0 1px rgba(0,0,0,0.4),
+    0 30px 80px -20px rgba(0, 0, 0, 0.7),
+    0 60px 120px -40px rgba(79, 124, 255, 0.25);
+}
+.phone:nth-child(2) { transform: translateY(-20px); }
+.phone-inner {
+  position: relative;
+  width: 100%; height: 100%;
+  border-radius: 34px;
+  background: var(--bg);
+  overflow: hidden;
+  border: 1px solid rgba(0, 0, 0, 0.5);
+}
+.phone-notch {
+  position: absolute; top: 8px; left: 50%; transform: translateX(-50%);
+  width: 90px; height: 28px; background: #000;
+  border-radius: 999px;
+  z-index: 5;
+}
+.status-bar {
+  position: absolute; top: 0; left: 0; right: 0; height: 44px;
+  padding: 0 20px; padding-top: 14px;
+  display: flex; justify-content: space-between; align-items: center;
+  font-family: var(--mono); font-size: 11px;
+  color: var(--ink); z-index: 4;
+}
+.status-bar .icons { display: flex; gap: 5px; align-items: center; }
+.status-bar .icons .signal {
+  display: inline-block; width: 14px; height: 9px;
+  background: linear-gradient(90deg, var(--ink) 60%, var(--ink-faint) 60%);
+  border-radius: 2px;
+  mask: linear-gradient(180deg, transparent 30%, #000 30%);
+}
+.status-bar .icons .bat {
+  width: 22px; height: 10px; border: 1px solid var(--ink);
+  border-radius: 3px; position: relative;
+}
+.status-bar .icons .bat::before {
+  content: ''; position: absolute; inset: 1px 8px 1px 1px;
+  background: var(--ink); border-radius: 1px;
+}
+.status-bar .icons .bat::after {
+  content: ''; position: absolute; right: -3px; top: 3px;
+  width: 2px; height: 4px; background: var(--ink); border-radius: 0 1px 1px 0;
+}
+
+.screen {
+  position: absolute; inset: 0; padding: 56px 20px 24px;
+  display: flex; flex-direction: column;
+}
+
+/* SCREEN 1: HOME */
+.scr-home .scr-title {
+  font-family: var(--display); font-size: 36px; font-weight: 400;
+  line-height: 1;
+}
+.scr-home .scr-title em { font-style: italic; color: var(--signal); }
+.scr-home .scr-sub {
+  font-family: var(--mono); font-size: 10px;
+  color: var(--ink-mute); margin-top: 6px; letter-spacing: 0.1em;
+}
+
+.scr-home .big-action {
+  margin-top: 28px;
+  position: relative;
+  aspect-ratio: 1 / 1;
+  border-radius: 28px;
+  background: linear-gradient(135deg, var(--brand), #6B5FFF);
+  display: flex; flex-direction: column; justify-content: space-between;
+  padding: 20px;
+  overflow: hidden;
+}
+.scr-home .big-action::before {
+  content: ''; position: absolute; inset: 0;
+  background:
+    radial-gradient(60% 80% at 80% 20%, rgba(255,255,255,0.18), transparent 60%),
+    radial-gradient(60% 80% at 20% 80%, rgba(0, 245, 160, 0.3), transparent 60%);
+}
+.scr-home .big-action .ba-label {
+  font-family: var(--mono); font-size: 10px; letter-spacing: 0.15em;
+  color: rgba(255,255,255,0.7); position: relative;
+}
+.scr-home .big-action .ba-title {
+  font-family: var(--display); font-size: 44px; line-height: 0.95;
+  position: relative; color: #fff;
+}
+.scr-home .big-action .ba-arrow {
+  position: absolute; right: 18px; top: 18px;
+  width: 28px; height: 28px; border-radius: 50%;
+  background: rgba(255,255,255,0.18);
+  display: grid; place-items: center; font-size: 12px;
+  border: 1px solid rgba(255,255,255,0.25);
+}
+
+.scr-home .row-actions {
+  margin-top: 14px;
+  display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+}
+.scr-home .small-action {
+  padding: 14px;
+  background: var(--surface); border-radius: 16px;
+  border: 1px solid var(--line);
+}
+.scr-home .small-action .sa-icon {
+  width: 28px; height: 28px; border-radius: 8px;
+  background: rgba(0, 245, 160, 0.14);
+  display: grid; place-items: center;
+  color: var(--signal); font-family: var(--mono); font-size: 14px;
+}
+.scr-home .small-action.alt .sa-icon { background: rgba(255, 181, 71, 0.14); color: var(--warn); }
+.scr-home .small-action .sa-title {
+  font-size: 13px; margin-top: 10px; font-weight: 500;
+}
+.scr-home .small-action .sa-sub {
+  font-family: var(--mono); font-size: 9px;
+  color: var(--ink-mute); margin-top: 2px;
+}
+
+.scr-home .tab-bar {
+  margin-top: auto;
+  display: flex; justify-content: space-around;
+  padding: 14px 0 6px;
+  border-top: 1px solid var(--line);
+}
+.scr-home .tab-item {
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  font-family: var(--mono); font-size: 9px; letter-spacing: 0.08em;
+  color: var(--ink-faint);
+}
+.scr-home .tab-item.active { color: var(--ink); }
+.scr-home .tab-item .ti-dot {
+  width: 6px; height: 6px; border-radius: 50%; background: var(--ink-faint);
+}
+.scr-home .tab-item.active .ti-dot { background: var(--signal); }
+
+/* SCREEN 2: RADAR */
+.scr-radar .back {
+  font-family: var(--mono); font-size: 11px; color: var(--ink-mute);
+  display: flex; align-items: center; gap: 8px;
+}
+.scr-radar h4 {
+  font-family: var(--display); font-size: 28px; font-weight: 400;
+  margin-top: 18px; line-height: 1;
+}
+.scr-radar .scan-text {
+  font-family: var(--mono); font-size: 10px; color: var(--signal);
+  margin-top: 6px;
+  display: flex; align-items: center; gap: 8px;
+}
+.scr-radar .scan-text::before {
+  content: ''; width: 6px; height: 6px; border-radius: 50%;
+  background: var(--signal); box-shadow: 0 0 6px var(--signal);
+  animation: pulse 1s ease-in-out infinite;
+}
+
+.mini-radar {
+  position: relative;
+  margin: 18px -20px 0;
+  aspect-ratio: 1 / 1.1;
+  background:
+    radial-gradient(circle at 50% 50%, rgba(79, 124, 255, 0.18), transparent 70%);
+  overflow: hidden;
+  display: grid; place-items: center;
+}
+.mini-radar svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.mini-radar .mini-center {
+  width: 56px; height: 56px; border-radius: 18px;
+  background: linear-gradient(135deg, var(--brand), var(--signal));
+  display: grid; place-items: center;
+  font-family: var(--display); font-style: italic;
+  color: #fff; font-size: 18px;
+  box-shadow: 0 0 30px rgba(0, 245, 160, 0.5);
+  position: relative; z-index: 3;
+}
+.mini-radar .mini-pin {
+  position: absolute;
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  transform: translate(-50%, -50%);
+}
+.mini-radar .mini-pin .mp-dot {
+  width: 26px; height: 26px; border-radius: 10px;
+  background: var(--surface-2); border: 1px solid var(--line-strong);
+  display: grid; place-items: center;
+  font-family: var(--mono); font-size: 9px;
+  color: var(--ink);
+}
+.mini-radar .mini-pin.active .mp-dot {
+  background: rgba(0, 245, 160, 0.16); border-color: var(--signal);
+  color: var(--signal);
+}
+.mini-radar .mini-pin .mp-label {
+  font-family: var(--mono); font-size: 8px;
+  color: var(--ink-mute);
+  white-space: nowrap;
+}
+.mini-radar .mp-1 { left: 22%; top: 25%; }
+.mini-radar .mp-2 { left: 80%; top: 30%; }
+.mini-radar .mp-3 { left: 18%; top: 70%; }
+.mini-radar .mp-4 { left: 78%; top: 75%; }
+
+.scr-radar .device-info {
+  margin-top: auto;
+  padding: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.scr-radar .device-info .di-top {
+  display: flex; justify-content: space-between; align-items: center;
+}
+.scr-radar .device-info .di-name {
+  font-size: 13px; font-weight: 500;
+}
+.scr-radar .device-info .di-status {
+  font-family: var(--mono); font-size: 9px; color: var(--signal);
+  padding: 3px 8px; background: var(--signal-soft); border-radius: 999px;
+}
+.scr-radar .device-info .di-meta {
+  font-family: var(--mono); font-size: 10px; color: var(--ink-mute);
+  margin-top: 4px;
+}
+.scr-radar .device-info .send-btn {
+  margin-top: 12px;
+  padding: 10px;
+  background: var(--ink); color: var(--bg);
+  border-radius: 12px; text-align: center;
+  font-size: 12px; font-weight: 500;
+}
+
+/* SCREEN 3: TRANSFER */
+.scr-tx .back {
+  font-family: var(--mono); font-size: 11px; color: var(--ink-mute);
+  display: flex; align-items: center; gap: 8px;
+}
+.scr-tx .tx-header {
+  margin-top: 14px;
+  display: flex; align-items: center; gap: 12px;
+}
+.scr-tx .tx-avatar {
+  width: 40px; height: 40px; border-radius: 14px;
+  background: linear-gradient(135deg, #FF7C5C, #FFB547);
+  display: grid; place-items: center;
+  font-family: var(--display); font-style: italic; color: #fff; font-size: 18px;
+}
+.scr-tx .tx-meta .tx-to {
+  font-family: var(--mono); font-size: 9px; color: var(--ink-mute);
+  letter-spacing: 0.1em;
+}
+.scr-tx .tx-meta .tx-name {
+  font-size: 14px; margin-top: 2px;
+}
+.scr-tx .tx-overall {
+  margin-top: 20px;
+  padding: 16px; border-radius: 16px;
+  background: linear-gradient(135deg, rgba(79, 124, 255, 0.15), rgba(0, 245, 160, 0.1));
+  border: 1px solid rgba(0, 245, 160, 0.25);
+  position: relative; overflow: hidden;
+}
+.scr-tx .tx-overall::before {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0;
+  width: 64%; background: linear-gradient(90deg, transparent, rgba(0,245,160,0.08));
+}
+.scr-tx .tx-overall .tx-pct {
+  font-family: var(--display); font-size: 44px; line-height: 1;
+  position: relative;
+}
+.scr-tx .tx-overall .tx-pct em {
+  font-style: italic; color: var(--signal);
+}
+.scr-tx .tx-overall .tx-rate {
+  font-family: var(--mono); font-size: 10px; color: var(--ink-mute);
+  margin-top: 6px; position: relative;
+}
+.scr-tx .tx-overall .tx-rate strong { color: var(--signal); font-weight: 500; }
+
+.scr-tx .file-list { margin-top: 16px; flex: 1; }
+.scr-tx .file-row {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.scr-tx .file-row .fr-top {
+  display: flex; justify-content: space-between; align-items: center;
+}
+.scr-tx .file-row .fr-icon {
+  width: 28px; height: 28px; border-radius: 8px;
+  display: grid; place-items: center;
+  font-family: var(--mono); font-size: 9px; font-weight: 600;
+  flex-shrink: 0;
+}
+.scr-tx .file-row.t-pdf .fr-icon { background: rgba(255, 92, 124, 0.15); color: var(--danger); }
+.scr-tx .file-row.t-img .fr-icon { background: rgba(0, 245, 160, 0.15); color: var(--signal); }
+.scr-tx .file-row.t-vid .fr-icon { background: rgba(79, 124, 255, 0.15); color: var(--brand); }
+.scr-tx .file-row .fr-info { flex: 1; margin-left: 12px; }
+.scr-tx .file-row .fr-name {
+  font-size: 12px; font-weight: 500;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  max-width: 130px;
+}
+.scr-tx .file-row .fr-meta {
+  font-family: var(--mono); font-size: 9px; color: var(--ink-mute);
+  margin-top: 2px;
+}
+.scr-tx .file-row .fr-pct {
+  font-family: var(--mono); font-size: 11px; color: var(--ink);
+}
+.scr-tx .file-row.done .fr-pct { color: var(--signal); }
+.scr-tx .file-row .fr-bar {
+  margin-top: 8px;
+  height: 2px; background: var(--line); border-radius: 2px;
+  overflow: hidden; display: flex; align-items: center;
+}
+.scr-tx .file-row .fr-fill {
+  height: 100%; background: linear-gradient(90deg, var(--brand), var(--signal));
+  border-radius: 2px;
+}
+
+.scr-tx .tx-controls {
+  display: flex; gap: 10px; margin-top: 14px;
+}
+.scr-tx .tx-controls button {
+  flex: 1;
+  padding: 10px;
+  font-family: var(--mono); font-size: 11px;
+  border-radius: 12px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink);
+  cursor: pointer;
+}
+.scr-tx .tx-controls .danger {
+  background: rgba(255, 92, 124, 0.1); border-color: rgba(255,92,124,0.3); color: var(--danger);
+}
+
+/* Annotations around phones */
+.annotations {
+  position: absolute; inset: 0; pointer-events: none;
+  display: none;
+}
+@media (min-width: 1200px) { .annotations { display: block; } }
+.anno {
+  position: absolute;
+  font-family: var(--mono); font-size: 10px;
+  letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--ink-mute);
+  display: flex; align-items: center; gap: 8px;
+}
+.anno::before {
+  content: ''; width: 30px; height: 1px; background: var(--ink-faint);
+}
+.anno.right::before { display: none; }
+.anno.right::after {
+  content: ''; width: 30px; height: 1px; background: var(--ink-faint);
+}
+.anno-1 { left: -8%; top: 30%; }
+.anno-2 { left: -8%; top: 60%; }
+.anno-3 { right: -8%; top: 25%; flex-direction: row-reverse; }
+.anno-4 { right: -8%; top: 55%; flex-direction: row-reverse; }
+
+/* ────────────────────────────────────────────
+   Feature grid — bento asymmetric
+   ──────────────────────────────────────────── */
+.features {
+  padding-top: 120px; padding-bottom: 120px;
+  border-bottom: 1px solid var(--line);
+}
+.features-head {
+  display: flex; justify-content: space-between; align-items: flex-end;
+  margin-bottom: 64px; flex-wrap: wrap; gap: 24px;
+}
+.features-head h2 {
+  font-family: var(--display); font-weight: 400;
+  font-size: clamp(40px, 6vw, 84px);
+  line-height: 0.95; letter-spacing: -0.025em; max-width: 720px;
+  margin-top: 18px;
+}
+.features-head h2 em { font-style: italic; color: var(--signal); }
+.features-head .head-side {
+  max-width: 320px; color: var(--ink-mute); font-size: 14px;
+}
+
+.bento {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  grid-auto-rows: 280px;
+  gap: 16px;
+}
+@media (max-width: 1024px) { .bento { grid-template-columns: repeat(2, 1fr); } }
+
+.tile {
+  position: relative; overflow: hidden;
+  padding: 24px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  display: flex; flex-direction: column; justify-content: space-between;
+  transition: transform .25s, border-color .25s;
+}
+.tile:hover { transform: translateY(-4px); border-color: var(--line-strong); }
+.tile .tile-num {
+  font-family: var(--mono); font-size: 11px;
+  letter-spacing: 0.2em; color: var(--ink-faint);
+}
+.tile .tile-title {
+  font-family: var(--display); font-weight: 400;
+  font-size: 30px; line-height: 1.05;
+}
+.tile .tile-title em { font-style: italic; color: var(--signal); }
+.tile .tile-desc {
+  font-size: 13px; color: var(--ink-mute); margin-top: 8px;
+}
+
+/* Tile sizes */
+.tile.t-hero { grid-column: span 4; grid-row: span 2; }
+.tile.t-tall { grid-column: span 2; grid-row: span 2; }
+.tile.t-wide { grid-column: span 3; }
+.tile.t-sq { grid-column: span 3; }
+
+@media (max-width: 1024px) {
+  .tile.t-hero, .tile.t-tall, .tile.t-wide, .tile.t-sq { grid-column: span 2; grid-row: span 1; }
+}
+
+/* Tile: speed (hero) */
+.tile-speed {
+  background:
+    radial-gradient(80% 60% at 80% 0%, rgba(79, 124, 255, 0.22), transparent 60%),
+    radial-gradient(60% 80% at 10% 100%, rgba(0, 245, 160, 0.18), transparent 60%),
+    var(--surface);
+}
+.tile-speed .speed-num {
+  font-family: var(--display); font-size: clamp(80px, 14vw, 200px);
+  font-style: italic; line-height: 0.85;
+  background: linear-gradient(135deg, #C8D3FF 0%, #00F5A0 100%);
+  -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.tile-speed .speed-unit {
+  font-family: var(--mono); font-size: 14px;
+  color: var(--ink); letter-spacing: 0.1em;
+  display: block; margin-top: -8px;
+}
+.tile-speed .speed-row {
+  display: flex; justify-content: space-between; align-items: flex-end;
+}
+.tile-speed .speed-meta {
+  text-align: right;
+  font-family: var(--mono); font-size: 11px;
+  color: var(--ink-mute);
+}
+
+/* Tile: encryption */
+.tile-encrypt .lock-graphic {
+  position: absolute; right: -20px; top: -20px;
+  width: 180px; height: 180px;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  display: grid; place-items: center;
+}
+.tile-encrypt .lock-graphic::before {
+  content: ''; position: absolute; inset: 20px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 50%;
+  animation: rotate 30s linear infinite;
+}
+.tile-encrypt .lock-graphic::after {
+  content: '◇'; font-size: 30px; color: var(--signal);
+}
+@keyframes rotate { to { transform: rotate(360deg); } }
+
+/* Tile: cross-platform */
+.tile-cross {
+  background:
+    linear-gradient(135deg, rgba(140, 100, 255, 0.08), transparent),
+    var(--surface);
+}
+.tile-cross .platforms {
+  display: flex; flex-wrap: wrap; gap: 8px;
+  margin-top: auto;
+}
+.tile-cross .platform-chip {
+  padding: 5px 11px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-family: var(--mono); font-size: 11px;
+  color: var(--ink-mute);
+}
+.tile-cross .platform-chip.hot {
+  color: var(--signal); border-color: var(--signal-soft); background: var(--signal-soft);
+}
+
+/* Tile: compression */
+.tile-zip .zip-graphic {
+  display: flex; gap: 4px; align-items: flex-end;
+  height: 60px;
+}
+.tile-zip .zip-bar {
+  flex: 1; background: linear-gradient(180deg, var(--brand), transparent);
+  border-radius: 4px 4px 0 0;
+  opacity: 0.6;
+}
+.tile-zip .zip-bar:nth-child(1) { height: 80%; }
+.tile-zip .zip-bar:nth-child(2) { height: 45%; }
+.tile-zip .zip-bar:nth-child(3) { height: 95%; }
+.tile-zip .zip-bar:nth-child(4) { height: 30%; }
+.tile-zip .zip-bar:nth-child(5) { height: 70%; }
+.tile-zip .zip-bar:nth-child(6) { height: 55%; opacity: 1; background: linear-gradient(180deg, var(--signal), transparent); }
+
+/* Tile: web receiver */
+.tile-web .qr {
+  width: 70px; height: 70px;
+  background:
+    linear-gradient(90deg, var(--ink) 50%, transparent 50%) 0 0/14px 14px,
+    linear-gradient(0deg, var(--ink) 50%, transparent 50%) 0 0/14px 14px;
+  background-color: var(--bg);
+  border-radius: 8px;
+  position: relative;
+  border: 4px solid var(--ink);
+}
+.tile-web .qr::before,
+.tile-web .qr::after {
+  content: ''; position: absolute;
+  width: 18px; height: 18px;
+  background: var(--bg);
+  border: 4px solid var(--ink);
+}
+.tile-web .qr::before { top: -4px; left: -4px; }
+.tile-web .qr::after { top: -4px; right: -4px; }
+
+/* ────────────────────────────────────────────
+   How it works
+   ──────────────────────────────────────────── */
+.howto {
+  padding-top: 120px; padding-bottom: 120px;
+  border-bottom: 1px solid var(--line);
+  display: grid; grid-template-columns: 1fr 1.4fr; gap: 80px;
+  align-items: center;
+}
+@media (max-width: 1024px) { .howto { grid-template-columns: 1fr; gap: 40px; } }
+.howto-left h2 {
+  font-family: var(--display); font-weight: 400;
+  font-size: clamp(40px, 5vw, 64px);
+  line-height: 1.0; letter-spacing: -0.02em; margin-top: 18px;
+}
+.howto-left h2 em { font-style: italic; color: var(--signal); }
+.howto-left p {
+  color: var(--ink-mute); margin-top: 20px; max-width: 440px; font-size: 15px;
+}
+.howto-right {
+  display: flex; flex-direction: column; gap: 4px;
+}
+.step {
+  display: flex; gap: 24px; padding: 28px 0;
+  border-top: 1px solid var(--line);
+  position: relative;
+}
+.step:last-child { border-bottom: 1px solid var(--line); }
+.step .step-num {
+  font-family: var(--mono); font-size: 12px;
+  color: var(--ink-faint); letter-spacing: 0.1em;
+  width: 60px; flex-shrink: 0;
+}
+.step .step-content { flex: 1; }
+.step h3 {
+  font-family: var(--display); font-weight: 400;
+  font-size: 32px; line-height: 1.05; letter-spacing: -0.01em;
+}
+.step h3 em { font-style: italic; color: var(--signal); }
+.step p { color: var(--ink-mute); margin-top: 10px; font-size: 14px; }
+.step .step-tag {
+  display: inline-block; margin-top: 14px;
+  font-family: var(--mono); font-size: 10px;
+  padding: 4px 9px;
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: 999px; color: var(--ink-mute);
+}
+
+/* ────────────────────────────────────────────
+   Stats
+   ──────────────────────────────────────────── */
+.stats {
+  padding-top: 120px; padding-bottom: 120px;
+  border-bottom: 1px solid var(--line);
+}
+.stats h2 {
+  font-family: var(--display); font-weight: 400;
+  font-size: clamp(40px, 6vw, 84px);
+  line-height: 0.95; letter-spacing: -0.025em;
+  max-width: 920px;
+  margin-top: 18px;
+}
+.stats h2 em { font-style: italic; }
+.stats h2 .grad {
+  background: linear-gradient(135deg, #4F7CFF, #00F5A0);
+  -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.stats-grid {
+  margin-top: 80px;
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px;
+}
+@media (max-width: 900px) { .stats-grid { grid-template-columns: repeat(2, 1fr); } }
+.stat .stat-num {
+  font-family: var(--display); font-style: italic;
+  font-size: clamp(56px, 8vw, 110px); line-height: 0.85;
+  background: linear-gradient(135deg, var(--ink) 0%, var(--ink-mute) 100%);
+  -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.stat .stat-num .sym { color: var(--signal); -webkit-text-fill-color: var(--signal); }
+.stat .stat-label {
+  font-family: var(--mono); font-size: 11px;
+  letter-spacing: 0.12em; color: var(--ink-mute); margin-top: 10px;
+}
+
+/* ────────────────────────────────────────────
+   Final CTA
+   ──────────────────────────────────────────── */
+.final {
+  padding-top: 140px; padding-bottom: 140px;
+  text-align: center;
+  position: relative;
+  overflow: hidden;
+}
+.final::before {
+  content: ''; position: absolute; inset: 0;
+  background:
+    radial-gradient(50% 60% at 50% 100%, rgba(0, 245, 160, 0.18), transparent 70%),
+    radial-gradient(40% 40% at 50% 0%, rgba(79, 124, 255, 0.18), transparent 70%);
+}
+.final-content { position: relative; }
+.final h2 {
+  font-family: var(--display); font-weight: 400;
+  font-size: clamp(56px, 10vw, 160px); line-height: 0.9;
+  letter-spacing: -0.03em; max-width: 1100px; margin: 28px auto 0;
+}
+.final h2 em {
+  font-style: italic;
+  background: linear-gradient(135deg, #4F7CFF 0%, #00F5A0 100%);
+  -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.final-ctas {
+  display: inline-flex; gap: 12px; margin-top: 48px; flex-wrap: wrap; justify-content: center;
+}
+.final-mono {
+  font-family: var(--mono); font-size: 11px;
+  letter-spacing: 0.2em; color: var(--ink-mute);
+  margin-top: 32px;
+}
+
+/* ────────────────────────────────────────────
+   Footer
+   ──────────────────────────────────────────── */
+footer {
+  border-top: 1px solid var(--line);
+  padding: 60px var(--gutter) 30px;
+  position: relative; z-index: 2;
+}
+.footer-top {
+  display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 40px;
+  padding-bottom: 60px;
+  border-bottom: 1px solid var(--line);
+}
+@media (max-width: 900px) { .footer-top { grid-template-columns: 1fr 1fr; } }
+.footer-top h4 {
+  font-family: var(--mono); font-size: 11px;
+  text-transform: uppercase; letter-spacing: 0.2em;
+  color: var(--ink-mute); font-weight: 400;
+  margin-bottom: 16px;
+}
+.footer-top ul { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+.footer-top a { color: var(--ink); text-decoration: none; font-size: 13px; }
+.footer-top a:hover { color: var(--signal); }
+.footer-brand p {
+  color: var(--ink-mute); font-size: 13px; max-width: 320px; margin-top: 14px;
+}
+.footer-bottom {
+  margin-top: 30px;
+  display: flex; justify-content: space-between;
+  font-family: var(--mono); font-size: 11px; color: var(--ink-faint);
+}
+
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="logo">
+    <div class="logo-mark"></div>
+    <span>FlashDrop / 闪传</span>
+  </div>
+  <ul>
+    <li><a href="#how">How</a></li>
+    <li><a href="#features">Features</a></li>
+    <li><a href="#why">Why</a></li>
+    <li><a href="#download">Download</a></li>
+  </ul>
+  <a href="#download" class="nav-cta">
+    <span class="dot"></span>
+    Get FlashDrop
+  </a>
+</nav>
+
+<main>
+
+  <!-- ╔══════ HERO ══════╗ -->
+  <section class="hero">
+    <div class="hero-left">
+      <span class="eyebrow">v1.0 / Available on iOS · Android · Web</span>
+      <h1>
+        Send<br>
+        <span class="ital">anywhere.</span><br>
+        fast. private<span class="dot-end"></span>
+      </h1>
+      <p class="lead">
+        A cross-platform file transfer for the post-AirDrop world.
+        Move <em>any file</em>, between <em>any device</em>, on any network — without
+        cloud queues, file size limits, or compression artifacts.
+      </p>
+      <div class="hero-cta">
+        <a href="#" class="btn btn-primary">Download App <span class="arrow">↗</span></a>
+        <a href="#how" class="btn btn-ghost">See how it works</a>
+      </div>
+      <div class="hero-meta">
+        <div><strong>2 GB+</strong> single file</div>
+        <div><strong>0 ms</strong> queue</div>
+        <div><strong>E2EE</strong> by default</div>
+      </div>
+    </div>
+
+    <div class="hero-right">
+      <div class="radar">
+        <svg viewBox="-300 -300 600 600">
+          <defs>
+            <radialGradient id="sweepGrad" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="rgba(0, 245, 160, 0)" />
+              <stop offset="100%" stop-color="rgba(0, 245, 160, 0.18)" />
+            </radialGradient>
+            <linearGradient id="sweepLine">
+              <stop offset="0%" stop-color="transparent" />
+              <stop offset="100%" stop-color="rgba(0, 245, 160, 0.6)" />
+            </linearGradient>
+          </defs>
+          <!-- Grid -->
+          <line class="radar-grid" x1="-300" y1="0" x2="300" y2="0" />
+          <line class="radar-grid" x1="0" y1="-300" x2="0" y2="300" />
+          <line class="radar-grid" x1="-212" y1="-212" x2="212" y2="212" />
+          <line class="radar-grid" x1="212" y1="-212" x2="-212" y2="212" />
+          <!-- Static rings -->
+          <circle class="radar-ring" r="80" />
+          <circle class="radar-ring" r="160" />
+          <circle class="radar-ring" r="240" />
+          <!-- Pulsing rings -->
+          <circle class="radar-ring active" />
+          <circle class="radar-ring active delay-1" />
+          <circle class="radar-ring active delay-2" />
+          <!-- Sweep wedge -->
+          <g class="radar-sweep">
+            <path d="M 0 0 L 280 0 A 280 280 0 0 0 198 -198 Z" fill="url(#sweepGrad)" />
+          </g>
+          <!-- Connecting lines to active devices -->
+          <line class="radar-line" x1="0" y1="0" x2="-120" y2="-95" />
+          <line class="radar-line" x1="0" y1="0" x2="140" y2="100" />
+        </svg>
+
+        <div class="center-node"></div>
+
+        <div class="device-pin active p1">
+          <div class="pin-dot"></div>
+          <div class="pin-label">小王 / iPhone 15</div>
+        </div>
+        <div class="device-pin p2">
+          <div class="pin-dot"></div>
+          <div class="pin-label">MacBook Pro</div>
+        </div>
+        <div class="device-pin active p3">
+          <div class="pin-dot"></div>
+          <div class="pin-label">Pixel 8</div>
+        </div>
+        <div class="device-pin p4">
+          <div class="pin-dot"></div>
+          <div class="pin-label">老王 / Mi 14</div>
+        </div>
+        <div class="device-pin p5">
+          <div class="pin-dot"></div>
+          <div class="pin-label">iPad Pro</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+
+  <!-- ╔══════ MANIFESTO ══════╗ -->
+  <section class="manifesto">
+    <div class="manifesto-grid">
+      <div class="manifesto-item">
+        <div class="num">01</div>
+        <h3>No <em>cloud</em>, no waiting.</h3>
+        <p>Files move <em>device to device</em>. Nothing touches our servers.</p>
+      </div>
+      <div class="manifesto-item">
+        <div class="num">02</div>
+        <h3>Every <em>OS</em>. Every <em>file</em>.</h3>
+        <p>iOS, Android, macOS, Windows, Linux, and the open web.</p>
+      </div>
+      <div class="manifesto-item">
+        <div class="num">03</div>
+        <h3>Original <em>quality</em>, always.</h3>
+        <p>Zero re-encoding. EXIF preserved. RAW files welcomed.</p>
+      </div>
+      <div class="manifesto-item">
+        <div class="num">04</div>
+        <h3>Built like a <em>tool</em>, not a feed.</h3>
+        <p>No ads. No accounts required. No social graph.</p>
+      </div>
+    </div>
+  </section>
+
+
+  <!-- ╔══════ APP SHOWCASE ══════╗ -->
+  <section class="showcase" id="why">
+    <span class="eyebrow">Three taps, no friction</span>
+    <h2>The whole flow,<br><em>visible at a glance.</em></h2>
+    <p class="showcase-lead">
+      Discovery happens automatically. Transfer feels physical.
+      The interface stays out of your way.
+    </p>
+
+    <div class="phones">
+      <div class="annotations">
+        <div class="anno anno-1">discovery within 5s</div>
+        <div class="anno anno-2">tap. send.</div>
+        <div class="anno anno-3">live throughput</div>
+        <div class="anno anno-4">resume on interrupt</div>
+      </div>
+
+      <!-- PHONE 1: HOME -->
+      <div class="phone">
+        <div class="phone-inner">
+          <div class="phone-notch"></div>
+          <div class="status-bar">
+            <span>9:41</span>
+            <div class="icons">
+              <span class="signal"></span>
+              <span class="bat"></span>
+            </div>
+          </div>
+          <div class="screen scr-home">
+            <div>
+              <div class="scr-title">Hi, <em>Wilbur</em></div>
+              <div class="scr-sub">5 devices nearby · ready</div>
+            </div>
+
+            <div class="big-action">
+              <div class="ba-arrow">↗</div>
+              <div class="ba-label">PRIMARY ACTION</div>
+              <div class="ba-title">Send<br>files</div>
+            </div>
+
+            <div class="row-actions">
+              <div class="small-action">
+                <div class="sa-icon">↓</div>
+                <div class="sa-title">Receive</div>
+                <div class="sa-sub">PIN · 4823</div>
+              </div>
+              <div class="small-action alt">
+                <div class="sa-icon">⊞</div>
+                <div class="sa-title">Toolbox</div>
+                <div class="sa-sub">ZIP · CONVERT</div>
+              </div>
+            </div>
+
+            <div class="tab-bar">
+              <div class="tab-item active"><span class="ti-dot"></span>HOME</div>
+              <div class="tab-item"><span class="ti-dot"></span>SEND</div>
+              <div class="tab-item"><span class="ti-dot"></span>LOG</div>
+              <div class="tab-item"><span class="ti-dot"></span>ME</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PHONE 2: RADAR -->
+      <div class="phone">
+        <div class="phone-inner">
+          <div class="phone-notch"></div>
+          <div class="status-bar">
+            <span>9:41</span>
+            <div class="icons">
+              <span class="signal"></span>
+              <span class="bat"></span>
+            </div>
+          </div>
+          <div class="screen scr-radar">
+            <div class="back">← Nearby</div>
+            <h4>Looking for<br>devices…</h4>
+            <div class="scan-text">SCANNING · 3 FOUND</div>
+
+            <div class="mini-radar">
+              <svg viewBox="0 0 200 200">
+                <circle cx="100" cy="100" r="40" fill="none" stroke="rgba(79,124,255,0.2)" stroke-width="1" />
+                <circle cx="100" cy="100" r="70" fill="none" stroke="rgba(79,124,255,0.15)" stroke-width="1" />
+                <circle cx="100" cy="100" r="95" fill="none" stroke="rgba(79,124,255,0.1)" stroke-width="1" />
+                <line x1="22" y1="25" x2="100" y2="100" stroke="rgba(0,245,160,0.5)" stroke-width="1" stroke-dasharray="3 4" />
+              </svg>
+              <div class="mini-center">FD</div>
+              <div class="mini-pin active mp-1">
+                <div class="mp-dot">Mac</div>
+                <div class="mp-label">小李</div>
+              </div>
+              <div class="mini-pin mp-2">
+                <div class="mp-dot">iPh</div>
+                <div class="mp-label">小王</div>
+              </div>
+              <div class="mini-pin mp-3">
+                <div class="mp-dot">And</div>
+                <div class="mp-label">老张</div>
+              </div>
+              <div class="mini-pin mp-4">
+                <div class="mp-dot">iPad</div>
+                <div class="mp-label">Mine</div>
+              </div>
+            </div>
+
+            <div class="device-info">
+              <div class="di-top">
+                <div class="di-name">小李 / MacBook Pro</div>
+                <div class="di-status">READY</div>
+              </div>
+              <div class="di-meta">WI-FI DIRECT · 12.4 m · ENCRYPTED</div>
+              <div class="send-btn">Tap to send →</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PHONE 3: TRANSFER -->
+      <div class="phone">
+        <div class="phone-inner">
+          <div class="phone-notch"></div>
+          <div class="status-bar">
+            <span>9:41</span>
+            <div class="icons">
+              <span class="signal"></span>
+              <span class="bat"></span>
+            </div>
+          </div>
+          <div class="screen scr-tx">
+            <div class="back">← Transfer</div>
+            <div class="tx-header">
+              <div class="tx-avatar">WL</div>
+              <div class="tx-meta">
+                <div class="tx-to">SENDING TO</div>
+                <div class="tx-name">小李 / MacBook</div>
+              </div>
+            </div>
+
+            <div class="tx-overall">
+              <div class="tx-pct">64<em>%</em></div>
+              <div class="tx-rate">↑ 11.8 MB/s · <strong>ETA 18s</strong> · 3 of 4 files</div>
+            </div>
+
+            <div class="file-list">
+              <div class="file-row done t-pdf">
+                <div class="fr-top">
+                  <div style="display:flex;align-items:center;flex:1;">
+                    <div class="fr-icon">PDF</div>
+                    <div class="fr-info">
+                      <div class="fr-name">项目方案_2026Q2.pdf</div>
+                      <div class="fr-meta">12.4 MB · DONE</div>
+                    </div>
+                  </div>
+                  <div class="fr-pct">✓</div>
+                </div>
+              </div>
+              <div class="file-row done t-img">
+                <div class="fr-top">
+                  <div style="display:flex;align-items:center;flex:1;">
+                    <div class="fr-icon">IMG</div>
+                    <div class="fr-info">
+                      <div class="fr-name">cover_4k_master.heic</div>
+                      <div class="fr-meta">38.2 MB · DONE</div>
+                    </div>
+                  </div>
+                  <div class="fr-pct">✓</div>
+                </div>
+              </div>
+              <div class="file-row t-vid">
+                <div class="fr-top">
+                  <div style="display:flex;align-items:center;flex:1;">
+                    <div class="fr-icon">MOV</div>
+                    <div class="fr-info">
+                      <div class="fr-name">demo_v3_final.mp4</div>
+                      <div class="fr-meta">524 MB · 78%</div>
+                    </div>
+                  </div>
+                  <div class="fr-pct">78%</div>
+                </div>
+                <div class="fr-bar"><div class="fr-fill" style="width:78%"></div></div>
+              </div>
+            </div>
+
+            <div class="tx-controls">
+              <button>Pause</button>
+              <button class="danger">Cancel</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+
+  <!-- ╔══════ FEATURES BENTO ══════╗ -->
+  <section class="features" id="features">
+    <div class="features-head">
+      <div>
+        <span class="eyebrow">What's inside</span>
+        <h2>Engineered for the<br><em>moments</em> that matter.</h2>
+      </div>
+      <div class="head-side">
+        Six features that quietly remove every excuse not to use it as your default file tool.
+      </div>
+    </div>
+
+    <div class="bento">
+      <!-- Hero tile: speed -->
+      <div class="tile t-hero tile-speed">
+        <div>
+          <div class="tile-num">01 / SPEED</div>
+        </div>
+        <div class="speed-row">
+          <div>
+            <div class="speed-num">98<span style="font-style:normal;font-size:0.4em;vertical-align:top;">MB/s</span></div>
+            <span class="speed-unit">peak local throughput</span>
+          </div>
+          <div class="speed-meta">
+            WI-FI DIRECT<br>
+            5GHZ · BAND 36<br>
+            P2P · 4 PARALLEL
+          </div>
+        </div>
+      </div>
+
+      <!-- Tall: encryption -->
+      <div class="tile t-tall tile-encrypt">
+        <div class="lock-graphic"></div>
+        <div>
+          <div class="tile-num">02 / SECURE</div>
+        </div>
+        <div>
+          <div class="tile-title">End-to-end <em>by default.</em></div>
+          <div class="tile-desc">X25519 key exchange. AES-256-GCM payload. Nothing decryptable in transit.</div>
+        </div>
+      </div>
+
+      <!-- Wide: cross-platform -->
+      <div class="tile t-wide tile-cross">
+        <div>
+          <div class="tile-num">03 / UBIQUITOUS</div>
+          <div class="tile-title" style="margin-top:14px;">Every device, <em>no excuses.</em></div>
+        </div>
+        <div class="platforms">
+          <span class="platform-chip hot">iOS</span>
+          <span class="platform-chip hot">Android</span>
+          <span class="platform-chip">macOS</span>
+          <span class="platform-chip">Windows</span>
+          <span class="platform-chip">Linux</span>
+          <span class="platform-chip">HarmonyOS</span>
+          <span class="platform-chip hot">Web</span>
+        </div>
+      </div>
+
+      <!-- Square: compression -->
+      <div class="tile t-sq tile-zip">
+        <div>
+          <div class="tile-num">04 / COMPACT</div>
+          <div class="tile-title" style="margin-top:14px;">Compress, split,<br><em>preview</em> before send.</div>
+        </div>
+        <div class="zip-graphic">
+          <div class="zip-bar"></div>
+          <div class="zip-bar"></div>
+          <div class="zip-bar"></div>
+          <div class="zip-bar"></div>
+          <div class="zip-bar"></div>
+          <div class="zip-bar"></div>
+        </div>
+      </div>
+
+      <!-- Square: web -->
+      <div class="tile t-sq tile-web">
+        <div>
+          <div class="tile-num">05 / NO INSTALL</div>
+          <div class="tile-title" style="margin-top:14px;">Scan a QR. Receive<br>in the <em>browser.</em></div>
+        </div>
+        <div class="qr"></div>
+      </div>
+
+      <!-- Wide: resilience -->
+      <div class="tile t-wide">
+        <div>
+          <div class="tile-num">06 / RESILIENT</div>
+          <div class="tile-title" style="margin-top:14px;">Network drops? <em>Resume.</em></div>
+        </div>
+        <div class="tile-desc">
+          Smart multi-channel: Wi-Fi Direct → BLE → Hotspot → WebRTC relay.<br>
+          The app falls back automatically. You won't notice — but your file will arrive.
+        </div>
+      </div>
+    </div>
+  </section>
+
+
+  <!-- ╔══════ HOW IT WORKS ══════╗ -->
+  <section class="howto" id="how">
+    <div class="howto-left">
+      <span class="eyebrow">How it works</span>
+      <h2>Three motions.<br>No <em>account</em>. No <em>queue</em>.</h2>
+      <p>
+        FlashDrop is shaped like a tool — open, point, send.
+        No cloud sync, no upload wait, no expiration timer.
+      </p>
+    </div>
+    <div class="howto-right">
+      <div class="step">
+        <div class="step-num">01</div>
+        <div class="step-content">
+          <h3><em>Open.</em> Discover.</h3>
+          <p>The radar finds every FlashDrop or web peer on the same network in under 5 seconds.</p>
+          <span class="step-tag">mDNS · BLE · QR Fallback</span>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">02</div>
+        <div class="step-content">
+          <h3><em>Pick.</em> Or drag.</h3>
+          <p>Photos, video, an entire folder, a zipped project — multi-select, drop, gone.</p>
+          <span class="step-tag">Files · Folders · Clipboard</span>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">03</div>
+        <div class="step-content">
+          <h3><em>Watch</em> it land.</h3>
+          <p>A live throughput readout, end-to-end encrypted, original quality. Done.</p>
+          <span class="step-tag">E2EE · Resumable · No Logs</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+
+  <!-- ╔══════ STATS ══════╗ -->
+  <section class="stats">
+    <span class="eyebrow">By the numbers</span>
+    <h2>The <em class="grad">delta</em> between a tool<br>and a workflow.</h2>
+    <div class="stats-grid">
+      <div class="stat">
+        <div class="stat-num">2<span class="sym">GB</span></div>
+        <div class="stat-label">SINGLE-FILE CEILING<br>vs 100 MB on chat apps</div>
+      </div>
+      <div class="stat">
+        <div class="stat-num">12<span class="sym">×</span></div>
+        <div class="stat-label">FASTER<br>than Bluetooth average</div>
+      </div>
+      <div class="stat">
+        <div class="stat-num">0<span class="sym">/</span></div>
+        <div class="stat-label">FILES TOUCHED<br>by FlashDrop servers</div>
+      </div>
+      <div class="stat">
+        <div class="stat-num">7<span class="sym">+</span></div>
+        <div class="stat-label">PLATFORMS<br>natively supported</div>
+      </div>
+    </div>
+  </section>
+
+
+  <!-- ╔══════ FINAL CTA ══════╗ -->
+  <section class="final" id="download">
+    <div class="final-content">
+      <span class="eyebrow">Available everywhere you are</span>
+      <h2>Stop emailing.<br>Stop <em>uploading.</em><br>Just send.</h2>
+      <div class="final-ctas">
+        <a href="#" class="btn btn-primary">App Store <span class="arrow">↗</span></a>
+        <a href="#" class="btn btn-primary">Google Play <span class="arrow">↗</span></a>
+        <a href="#" class="btn btn-ghost">Open Web Receiver</a>
+      </div>
+      <div class="final-mono">— FREE · NO ACCOUNT · NO TRACKING —</div>
+    </div>
+  </section>
+
+
+  <!-- ╔══════ FOOTER ══════╗ -->
+  <footer>
+    <div class="footer-top">
+      <div class="footer-brand">
+        <div class="logo">
+          <div class="logo-mark"></div>
+          <span>FlashDrop / 闪传</span>
+        </div>
+        <p>A cross-platform file transfer for the post-AirDrop world. Built in Beijing & SF · 2026.</p>
+      </div>
+      <div>
+        <h4>Product</h4>
+        <ul>
+          <li><a href="#">Download</a></li>
+          <li><a href="#">Web Receiver</a></li>
+          <li><a href="#">Changelog</a></li>
+          <li><a href="#">Roadmap</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Company</h4>
+        <ul>
+          <li><a href="#">About</a></li>
+          <li><a href="#">Press kit</a></li>
+          <li><a href="#">Open source</a></li>
+          <li><a href="#">Contact</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Legal</h4>
+        <ul>
+          <li><a href="#">Privacy</a></li>
+          <li><a href="#">Terms</a></li>
+          <li><a href="#">Security</a></li>
+          <li><a href="#">DMCA</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© 2026 FLASHDROP LABS</span>
+      <span>BUILT WITHOUT TELEMETRY</span>
+    </div>
+  </footer>
+
+</main>
+
+</body>
+</html>

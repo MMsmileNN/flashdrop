@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1.0" />
+<title>FlashDrop Web · QR Connect</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet" />
+<style>
+:root{--bg:#0A0B11;--surface:#11131C;--surface-2:#181B27;--ink:#F2F4FA;--ink-mute:#9098AE;--ink-faint:#4B5169;--line:rgba(255,255,255,0.06);--line-strong:rgba(255,255,255,0.12);--brand:#4F7CFF;--signal:#00F5A0;--signal-soft:rgba(0,245,160,0.14);--danger:#FF5C7C;--display:'Instrument Serif',serif;--sans:'Inter',sans-serif;--mono:'JetBrains Mono',monospace;}
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{background:var(--bg);color:var(--ink);font-family:var(--sans);min-height:100vh;-webkit-font-smoothing:antialiased;}
+body{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px 20px;background:radial-gradient(60% 50% at 50% 20%,rgba(79,124,255,0.12),transparent 70%),var(--bg);}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:24px;padding:40px;max-width:520px;width:100%;text-align:center;}
+.logo{font-family:var(--display);font-style:italic;font-size:28px;margin-bottom:4px;}.logo span{color:var(--signal);}
+.sub{font-family:var(--mono);font-size:11px;color:var(--ink-mute);letter-spacing:0.15em;margin-bottom:24px;}
+.qr-wrap{margin:0 auto 20px;width:260px;height:260px;background:#fff;border-radius:16px;display:grid;place-items:center;transition:box-shadow .3s;}
+.qr-wrap.glow{box-shadow:0 0 40px rgba(0,245,160,0.3);}
+.status{display:inline-flex;align-items:center;gap:8px;padding:8px 16px;border-radius:999px;font-family:var(--mono);font-size:11px;letter-spacing:0.1em;margin-bottom:16px;}
+.status.s-wait{background:var(--surface-2);color:var(--ink-mute);}
+.status.s-ws{background:rgba(79,124,255,0.14);color:var(--brand);}
+.status.s-sdp{background:rgba(140,100,255,0.14);color:#8C64FF;}
+.status.s-p2p{background:var(--signal-soft);color:var(--signal);}
+.status.s-err{background:rgba(255,92,124,0.14);color:var(--danger);}
+.status .dot{width:6px;height:6px;border-radius:50%;background:currentColor;}
+.phase-row{display:flex;gap:6px;justify-content:center;margin-bottom:20px;flex-wrap:wrap;}
+.phase{padding:5px 10px;border-radius:999px;font-family:var(--mono);font-size:9px;letter-spacing:0.08em;border:1px solid var(--line);color:var(--ink-faint);}
+.phase.done{border-color:var(--signal);color:var(--signal);background:var(--signal-soft);}
+.phase.active{border-color:var(--brand);color:var(--brand);background:rgba(79,124,255,0.14);animation:pulse 1.4s infinite;}
+@keyframes pulse{50%{opacity:0.6;}}
+.info{font-size:13px;color:var(--ink-mute);line-height:1.6;margin-bottom:16px;}
+.info strong{color:var(--ink);font-weight:500;}
+.meta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-bottom:16px;}
+.meta-item{background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:8px 14px;text-align:left;}
+.meta-item .label{font-family:var(--mono);font-size:9px;color:var(--ink-faint);letter-spacing:0.1em;}
+.meta-item .val{font-family:var(--mono);font-size:12px;color:var(--ink);margin-top:2px;}
+.log{margin-top:12px;background:var(--surface-2);border:1px solid var(--line);border-radius:14px;padding:12px;max-height:180px;overflow-y:auto;text-align:left;font-family:var(--mono);font-size:10px;color:var(--ink-mute);}
+.log div{padding:3px 0;border-bottom:1px solid var(--line);}.log div:last-child{border:none;}
+.log .hi{color:var(--signal);}
+.btn-row{display:flex;gap:8px;margin-top:16px;}
+.btn{flex:1;padding:14px;border:none;border-radius:14px;font-family:var(--sans);font-size:13px;font-weight:500;cursor:pointer;}
+.btn-primary{background:var(--ink);color:var(--bg);}
+.btn-ghost{background:transparent;border:1px solid var(--line-strong);color:var(--ink);}
+.footer{margin-top:20px;font-family:var(--mono);font-size:10px;color:var(--ink-faint);letter-spacing:0.1em;}
+</style>
+</head>
+<body>
+
+<div class="card">
+  <div class="logo">Flash<span>Drop</span></div>
+  <div class="sub">WEB · P2P CONNECT</div>
+
+  <div id="qr-wrap" class="qr-wrap"><canvas id="qr"></canvas></div>
+
+  <div id="status" class="status s-wait"><span class="dot"></span><span id="status-text">INITIALIZING…</span></div>
+
+  <div class="phase-row">
+    <span class="phase" id="ph-qr">① QR</span>
+    <span class="phase" id="ph-ws">② WS</span>
+    <span class="phase" id="ph-hello">③ HELLO</span>
+    <span class="phase" id="ph-sdp">④ SDP</span>
+    <span class="phase" id="ph-p2p">⑤ P2P</span>
+  </div>
+
+  <div class="meta" id="meta">
+    <div class="meta-item"><div class="label">HOST</div><div class="val" id="m-host">—</div></div>
+    <div class="meta-item"><div class="label">PORT</div><div class="val" id="m-port">—</div></div>
+    <div class="meta-item"><div class="label">PEER</div><div class="val" id="m-peer">—</div></div>
+  </div>
+
+  <div class="log" id="log"></div>
+
+  <div class="btn-row">
+    <button class="btn btn-ghost" onclick="location.reload()">↻ Reset</button>
+    <button class="btn btn-primary" id="btn-start" onclick="start()">Start</button>
+  </div>
+</div>
+
+<div class="footer">FLASHDROP · WEBRTC P2P BRIDGE · v2</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const LOG = $('log');
+function log(m, cls) {
+  const t = new Date().toLocaleTimeString('en',{hour12:false});
+  LOG.innerHTML += `<div${cls?' class="'+cls+'"':''}>${t} ${m}</div>`;
+  LOG.scrollTop = LOG.scrollHeight;
+}
+
+function setStatus(cls, text) {
+  $('status').className = 'status ' + cls;
+  $('status-text').textContent = text;
+}
+
+function setPhase(id) {
+  document.querySelectorAll('.phase').forEach(p => {
+    if (p.id === 'ph-'+id) { p.className = 'phase active'; }
+    else if (parseInt(p.textContent) < parseInt(document.querySelector('#ph-'+id)?.textContent||'9'))
+      { p.className = 'phase done'; }
+  });
+}
+
+function drawQR(canvas, text) {
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.onload = function() {
+    canvas.width = 220; canvas.height = 220;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0,0,220,220);
+    ctx.drawImage(img, 10, 10, 200, 200);
+  };
+  img.onerror = function() {
+    canvas.width = 220; canvas.height = 220;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0,0,220,220);
+    ctx.fillStyle = '#0A0B11'; ctx.font = '10px monospace'; ctx.textAlign = 'center';
+    text.match(/.{1,32}/g)?.forEach((l,i) => ctx.fillText(l, 110, 60+i*14));
+  };
+  img.src = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(text)}`;
+}
+
+let ws = null, pc = null, dc = null;
+
+async function detectLanIp() {
+  try {
+    const p = new RTCPeerConnection({iceServers:[]});
+    p.createDataChannel('');
+    await p.setLocalDescription(await p.createOffer());
+    return await new Promise(r => {
+      const t = setTimeout(()=>{p.close();r(null);},3000);
+      p.onicecandidate = e => {
+        if (!e.candidate) return;
+        const m = e.candidate.candidate.match(/(\d+\.\d+\.\d+\.\d+)/);
+        if (m && !m[1].startsWith('0.') && m[1]!=='0.0.0.0') {clearTimeout(t);p.close();r(m[1]);}
+      };
+    });
+  } catch {return null;}
+}
+
+async function start() {
+  $('btn-start').disabled = true;
+  let host = location.hostname;
+  if (!host||host==='localhost'||host==='127.0.0.1'||host==='') {
+    host = await detectLanIp();
+    if (!host) host = prompt('Enter LAN IP:','192.168.8.15');
+  }
+  if (!host) return;
+
+  const port = 18081;
+  const wsUrl = `ws://${host}:${port}/ws`;
+  const deepLink = `flashdrop://connect?host=${host}&port=${port}&ws=${encodeURIComponent(wsUrl)}`;
+
+  $('m-host').textContent = host;
+  $('m-port').textContent = port;
+
+  drawQR($('qr'), deepLink);
+  setPhase('qr');
+  setStatus('s-wait', 'SCAN QR WITH PHONE');
+  log('Deep link: ' + deepLink);
+  log('Connecting WS: ' + wsUrl);
+
+  connectWs(wsUrl);
+}
+
+function connectWs(url) {
+  try { ws = new WebSocket(url); } catch(e) {
+    setStatus('s-err', 'WS FAILED'); log('Error: '+e.message); return;
+  }
+
+  ws.onopen = () => {
+    setPhase('ws');
+    setStatus('s-ws', 'WS CONNECTED · WAITING FOR PHONE');
+    log('WebSocket connected', 'hi');
+    ws.send(JSON.stringify({type:'hello', deviceId:'web-'+Date.now(), name: 'FlashDrop Web', role:'web'}));
+    setPhase('hello');
+  };
+
+  ws.onmessage = (e) => {
+    const msg = JSON.parse(e.data);
+    log('← ' + msg.type + (msg.name ? ' ('+msg.name+')' : ''));
+
+    switch(msg.type) {
+      case 'hello':
+        $('m-peer').textContent = msg.name || msg.role;
+        setStatus('s-sdp', 'PEER: ' + (msg.name||msg.role));
+        log('📱 Phone connected: ' + msg.name, 'hi');
+        break;
+
+      case 'offer':
+        setPhase('sdp');
+        log('Received SDP offer, creating answer…');
+        handleOffer(msg.sdp);
+        break;
+
+      case 'answer':
+        setPhase('sdp');
+        log('Received SDP answer');
+        if (pc) pc.setRemoteDescription({type:'answer', sdp: msg.sdp});
+        break;
+
+      case 'ice-candidate':
+        if (pc) pc.addIceCandidate({candidate: msg.candidate, sdpMid: msg.sdpMid, sdpMLineIndex: msg.sdpMLineIndex});
+        break;
+
+      default:
+        log('Unknown: ' + e.data.substring(0, 80));
+    }
+  };
+
+  ws.onerror = () => { setStatus('s-err', 'WS ERROR'); log('WebSocket error'); };
+  ws.onclose = () => { log('WebSocket closed'); };
+}
+
+async function handleOffer(sdp) {
+  pc = new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});
+
+  pc.onicecandidate = (e) => {
+    if (e.candidate) {
+      ws.send(JSON.stringify({
+        type: 'ice-candidate',
+        candidate: e.candidate.candidate,
+        sdpMid: e.candidate.sdpMid,
+        sdpMLineIndex: e.candidate.sdpMLineIndex,
+      }));
+    }
+  };
+
+  pc.ondatachannel = (e) => {
+    dc = e.channel;
+    setupDataChannel(dc);
+  };
+
+  pc.oniceconnectionstatechange = () => {
+    log('ICE: ' + pc.iceConnectionState);
+    if (pc.iceConnectionState === 'connected' || pc.iceConnectionState === 'completed') {
+      setPhase('p2p');
+      setStatus('s-p2p', 'P2P CONNECTED');
+      $('qr-wrap').classList.add('glow');
+    }
+  };
+
+  await pc.setRemoteDescription({type: 'offer', sdp});
+  const answer = await pc.createAnswer();
+  await pc.setLocalDescription(answer);
+
+  ws.send(JSON.stringify({type: 'answer', sdp: answer.sdp}));
+  log('SDP answer sent', 'hi');
+}
+
+function setupDataChannel(channel) {
+  channel.onopen = () => {
+    log('🎉 DataChannel OPEN: ' + channel.label, 'hi');
+    setPhase('p2p');
+    setStatus('s-p2p', 'P2P DATACHANNEL OPEN');
+    $('qr-wrap').classList.add('glow');
+    channel.send(JSON.stringify({type:'ping', from:'web'}));
+  };
+  channel.onmessage = (e) => {
+    log('📦 P2P ← ' + (typeof e.data === 'string' ? e.data.substring(0,80) : `[binary ${e.data.byteLength}B]`), 'hi');
+  };
+  channel.onclose = () => log('DataChannel closed');
+}
+
+start();
+</script>
+</body>
+</html>

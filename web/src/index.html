@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>FlashDrop</title>
+  <link rel="stylesheet" href="./style.css">
+  <meta name="theme-color" content="#0A0B11">
+  <meta name="description" content="Zero-server file transfer. Drop files between any devices on the same Wi-Fi.">
+</head>
+<body>
+
+  <header class="top-bar">
+    <div class="logo">
+      <svg class="logo-icon" width="20" height="20" viewBox="0 0 20 20" fill="none">
+        <path d="M11.5 2L4 11h5.5L9 18l8-9h-5.5L11.5 2z" fill="var(--brand)" stroke="var(--brand)" stroke-width="1" stroke-linejoin="round"/>
+      </svg>
+      Flash<em>Drop</em>
+    </div>
+    <div class="conn-badge" id="connBadge">
+      <span class="conn-dot"></span>
+      <span class="conn-label">Offline</span>
+    </div>
+  </header>
+
+  <!-- ⓪ Onboarding view -->
+  <section id="onboardingView" class="onboarding hidden">
+    <div class="ob-content">
+      <div class="ob-hero-icon">
+        <svg width="64" height="64" viewBox="0 0 64 64" fill="none">
+          <path d="M36 6L12 36h16L24 58l28-30H36L36 6z" fill="var(--brand)" stroke="var(--brand)" stroke-width="2" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <h1 class="ob-title">Flash<em>Drop</em></h1>
+      <p class="ob-subtitle">Zero-server file transfer between devices on the same Wi-Fi.</p>
+
+      <div class="ob-steps">
+        <div class="ob-step">
+          <div class="ob-step-num">1</div>
+          <div class="ob-step-text">
+            <strong>Connect</strong>
+            <span>Scan QR code or enter IP to pair devices</span>
+          </div>
+        </div>
+        <div class="ob-step">
+          <div class="ob-step-num">2</div>
+          <div class="ob-step-text">
+            <strong>Drop</strong>
+            <span>Drag files or tap to select what to send</span>
+          </div>
+        </div>
+        <div class="ob-step">
+          <div class="ob-step-num">3</div>
+          <div class="ob-step-text">
+            <strong>Done</strong>
+            <span>Files transfer directly via P2P — no cloud needed</span>
+          </div>
+        </div>
+      </div>
+
+      <button class="btn-primary ob-start" id="onboardingStart">
+        Get Started
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+          <path d="M3 8H13M9 4L13 8L9 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+    </div>
+  </section>
+
+  <main class="stage">
+
+    <!-- ① Connect view -->
+    <section id="connectView" class="view active">
+      <div class="connect-wrap">
+        <div class="radar-ring">
+          <div class="radar-sweep"></div>
+          <div class="radar-needle"></div>
+          <div class="radar-center-icon">
+            <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
+              <path d="M24 4L24 20M24 28L24 44M4 24L20 24M28 24L44 24" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              <circle cx="24" cy="24" r="6" stroke="currentColor" stroke-width="2"/>
+            </svg>
+          </div>
+        </div>
+        <h1 class="connect-title">Connect to <em>Android</em></h1>
+        <p class="connect-hint">Let Android scan this QR code, or enter the IP manually below.</p>
+
+        <!-- QR Code display -->
+        <div class="qr-display" id="qrDisplay">
+          <canvas id="qrCanvas"></canvas>
+          <div class="qr-info">
+            <p class="qr-protocol" id="qrProtocol">flashdrop://</p>
+            <p class="qr-url" id="qrUrl"></p>
+          </div>
+        </div>
+
+        <div class="connect-divider">
+          <span>or enter IP manually</span>
+        </div>
+
+        <div class="connect-input-group">
+          <input
+            type="text"
+            id="ipInput"
+            class="connect-input"
+            placeholder="192.168.1.100:18081"
+            autocomplete="off"
+            spellcheck="false"
+          >
+          <button id="connectBtn" class="btn-primary">Connect</button>
+        </div>
+
+        <p class="connect-auto-hint" id="autoConnectHint"></p>
+      </div>
+    </section>
+
+    <!-- ② Main view (Send / Receive tabs) -->
+    <section id="mainView" class="view">
+      <!-- Peer info bar -->
+      <div class="peer-info">
+        <div class="peer-avatar" id="peerAvatar">
+          <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+            <rect x="4" y="2" width="20" height="24" rx="3" stroke="currentColor" stroke-width="1.5"/>
+            <circle cx="14" cy="22" r="1.5" fill="currentColor"/>
+          </svg>
+        </div>
+        <div>
+          <div class="peer-name" id="peerName">Android Device</div>
+          <div class="peer-meta" id="peerMeta">Connected</div>
+        </div>
+      </div>
+
+      <!-- Mode tabs -->
+      <div class="mode-tabs">
+        <button class="mode-tab active" id="tabSend" data-mode="send">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+            <path d="M9 14V4M5 8L9 4L13 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          Send
+        </button>
+        <button class="mode-tab" id="tabReceive" data-mode="receive">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+            <path d="M9 4V14M5 10L9 14L13 10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          Receive
+        </button>
+      </div>
+
+      <!-- Send panel -->
+      <div class="mode-panel active" id="sendPanel">
+        <div class="drop-zone" id="dropZone">
+          <div class="dz-content">
+            <div class="dz-arrow">
+              <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
+                <path d="M24 36V12M14 22L24 12L34 22" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </div>
+            <h3 class="dz-title">Drop files <em>here</em></h3>
+            <p class="dz-hint">or click to choose</p>
+          </div>
+          <input type="file" id="fileInput" multiple hidden>
+        </div>
+
+        <ul class="file-queue" id="fileQueue"></ul>
+
+        <div class="send-bar" id="sendBar">
+          <div class="send-summary" id="sendSummary">No files selected</div>
+          <button id="sendBtn" class="btn-primary btn-send" disabled>
+            Send
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+              <path d="M3 8H13M9 4L13 8L9 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Receive panel -->
+      <div class="mode-panel" id="receivePanel">
+        <div class="receive-standby">
+          <div class="receive-radar">
+            <div class="receive-pulse"></div>
+            <div class="receive-pulse delay"></div>
+            <svg class="receive-icon" width="56" height="56" viewBox="0 0 56 56" fill="none">
+              <path d="M28 12V44M18 34L28 44L38 34" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <h3 class="receive-title">Waiting for <em>files</em></h3>
+          <p class="receive-hint">When Android sends files, they will appear here automatically.</p>
+          <div class="receive-status" id="receiveStatus">
+            <span class="receive-dot"></span>
+            Ready to receive
+          </div>
+        </div>
+
+        <ul class="receive-log" id="receiveLog"></ul>
+      </div>
+    </section>
+
+    <!-- ③ Transfer view (send or receive progress) -->
+    <section id="transferView" class="view">
+      <div class="tx-header">
+        <div class="tx-direction" id="txDirection">Sending</div>
+        <div class="tx-peer" id="txPeer">Android Device</div>
+      </div>
+
+      <div class="tx-ring-wrap">
+        <svg class="tx-ring" viewBox="0 0 200 200">
+          <circle cx="100" cy="100" r="88" fill="none" stroke="var(--surface-2)" stroke-width="6"/>
+          <circle id="txArc" cx="100" cy="100" r="88" fill="none" stroke="var(--signal)" stroke-width="6"
+            stroke-linecap="round" stroke-dasharray="553" stroke-dashoffset="553"
+            transform="rotate(-90 100 100)"/>
+        </svg>
+        <div class="tx-center">
+          <div class="tx-pct" id="txPct">0%</div>
+          <div class="tx-rate" id="txRate">&mdash;</div>
+        </div>
+      </div>
+
+      <div class="tx-detail">
+        <div class="tx-item-current" id="txCurrent">Preparing...</div>
+        <div class="tx-item-stats" id="txStats"></div>
+      </div>
+
+      <ul class="tx-file-list" id="txFileList"></ul>
+    </section>
+
+    <!-- ④ Done view -->
+    <section id="doneView" class="view">
+      <div class="done-wrap">
+        <div class="done-check">
+          <svg width="80" height="80" viewBox="0 0 80 80" fill="none">
+            <circle cx="40" cy="40" r="36" stroke="var(--signal)" stroke-width="3"/>
+            <path d="M26 40L36 50L54 32" stroke="var(--signal)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <h2 class="done-title"><em>Delivered.</em></h2>
+        <p class="done-stats" id="doneStats"></p>
+        <button class="btn-primary" id="resetBtn">Send more</button>
+      </div>
+    </section>
+
+    <!-- ⑤ Receive prompt (overlay) -->
+    <div id="receivePrompt" class="receive-prompt hidden">
+      <div class="receive-sheet">
+        <div class="receive-header">Incoming Files</div>
+        <div class="receive-from" id="receiveFrom">From: Android Device</div>
+        <ul class="receive-file-list" id="receiveFileList"></ul>
+        <div class="receive-total" id="receiveTotal"></div>
+        <div class="receive-actions">
+          <button id="rejectBtn" class="btn-outline btn-reject">Decline</button>
+          <button id="acceptBtn" class="btn-primary btn-accept">Accept</button>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <script type="module" src="./app.ts"></script>
+</body>
+</html>

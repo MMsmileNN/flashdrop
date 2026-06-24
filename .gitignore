@@ -1,0 +1,36 @@
+.DS_Store
+
+# 环境变量和本机配置
+.env
+.env.*
+local.properties
+android/local.properties
+
+# Web 依赖和构建产物
+node_modules/
+web/node_modules/
+dist/
+web/dist/
+
+# Android/Gradle 构建产物
+.gradle/
+android/.gradle/
+build/
+android/**/build/
+
+# IDE 本机状态
+.idea/
+android/.idea/
+
+# 日志和临时文件
+*.log
+tmp/
+temp/
+test-results/
+web/test-results/
+
+# 签名和密钥文件
+*.jks
+*.keystore
+*.p12
+*.pem
